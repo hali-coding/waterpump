@@ -2,7 +2,10 @@
 # A cluster for trying things by hand, on the same templates and scripts CI
 # uses, kept until you take it down:
 #
-#   ci/dev-cluster.sh up [--small]   four nodes (two with --small), this checkout installed
+#   ci/dev-cluster.sh up [--small] [--bare]
+#                                    four nodes (two with --small), this checkout installed;
+#                                    --bare stops at the VMs, fresh from the templates
+#                                    (daemon in place, no waterpump, no cluster)
 #   ci/dev-cluster.sh update         reinstall this checkout on every node, keep their state
 #   ci/dev-cluster.sh status         VMs and cluster membership
 #   ci/dev-cluster.sh ssh <n> [cmd]  a shell on node n (1-based) as ci, or run cmd there
@@ -46,8 +49,23 @@ cmd=${1:-status}
 [ $# -eq 0 ] || shift
 case $cmd in
     up)
-        count=
-        [ "${1:-}" = --small ] && count=2
+        count='' bare=''
+        for a in "$@"; do
+            case $a in
+                --small) count=2 ;;
+                --bare) bare=1 ;;
+                *) usage ;;
+            esac
+        done
+        # --bare is for what comes before waterpump: a fresh node as a user
+        # gets it, to try an install path or a daemon quirk by hand. The
+        # UI is not built, since nothing will serve it.
+        if [ -n "$bare" ]; then
+            "$ci/up.sh" $SET $count
+            log "up, bare. ssh: ci/dev-cluster.sh ssh 1   install and cluster later:" \
+                "ci/dev-cluster.sh update && ci/cluster.sh $SET"
+            exit 0
+        fi
         web_fresh
         "$ci/up.sh" $SET $count
         "$ci/install.sh" $SET
@@ -68,12 +86,13 @@ case $cmd in
         [ $# -ge 1 ] || usage
         ip=$(node_ip "$1"); shift
         # With a command, run it there (`ssh 2 ./waterpump status`);
-        # without one, a login shell in the checkout.
+        # without one, a login shell in the checkout -- or in the home
+        # directory on a bare node, which has none.
         # shellcheck disable=SC2046
         if [ $# -gt 0 ]; then
-            exec ssh $(ssh_opts $SET) "ci@$ip" "cd ~/waterpump && $*"
+            exec ssh $(ssh_opts $SET) "ci@$ip" "cd ~/waterpump 2>/dev/null; $*"
         fi
-        exec ssh $(ssh_opts $SET) -t "ci@$ip" 'cd ~/waterpump; exec $SHELL -l'
+        exec ssh $(ssh_opts $SET) -t "ci@$ip" 'cd ~/waterpump 2>/dev/null; exec $SHELL -l'
         ;;
     ui)
         [ $# -ge 1 ] || usage
