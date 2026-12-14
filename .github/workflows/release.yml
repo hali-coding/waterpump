@@ -103,8 +103,12 @@ jobs:
           # copy pins one release: `.../download/$TAG/waterpump.sh`. The asset
           # name has no version so releases/latest/download/waterpump.sh works
           # too; the short URL is the next step.
-          sed "s/@VERSION@/$VERSION/" install/waterpump.sh > dist/waterpump.sh
+          # Only the assignment: resolve_version() compares against the bare
+          # sentinel, and stamping that too makes the script think it was
+          # never stamped and install the latest release instead.
+          sed "/^STAMPED_VERSION=/s/@VERSION@/$VERSION/" install/waterpump.sh > dist/waterpump.sh
           grep -q "^STAMPED_VERSION=\"$VERSION\"$" dist/waterpump.sh
+          grep -qF '"$STAMPED_VERSION" != "@VERSION@"' dist/waterpump.sh
           bash -n dist/waterpump.sh
           (cd dist && sha256sum waterpump-*.tar.gz waterpump-*.zip waterpump.sh > SHA256SUMS)
           gh release upload "$TAG" dist/waterpump.sh dist/SHA256SUMS --clobber

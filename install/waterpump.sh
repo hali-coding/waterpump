@@ -168,9 +168,19 @@ elif cmd == "may-access":
     sys.exit(0 if st.st_mode & want == want else 1)
 
 elif cmd == "port-busy":
+    # Bind where serve will once configured, not connect to loopback: a
+    # listener on one LAN address answers nothing on 127.0.0.1 but still
+    # stops 0.0.0.0 -- after the unit is written, at the HTTPS restart.
+    # SO_REUSEADDR so a socket in TIME_WAIT is not taken for a listener.
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.settimeout(2)
-    sys.exit(0 if s.connect_ex(("127.0.0.1", int(args[0]))) == 0 else 1)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("0.0.0.0", int(args[0])))
+    except OSError:
+        sys.exit(0)
+    finally:
+        s.close()
+    sys.exit(1)
 
 elif cmd == "fetch":
     url, dest = args
@@ -425,7 +435,10 @@ check_common() {
         ok "$(/usr/bin/python3 -V 2>&1 </dev/null)"
     fi
     local tool
-    for tool in tar sha256sum systemctl journalctl; do
+    # openssl because a first install has the node make its certificate
+    # with it (cluster.generate_certificate()); asked for always, since
+    # whether the node is configured is only known after the download.
+    for tool in tar sha256sum systemctl journalctl openssl; do
         command -v "$tool" >/dev/null || { problem "'$tool' is not installed"; fix "install it from your distribution"; }
     done
 }
@@ -503,9 +516,8 @@ check_system() {
     fi
 }
 
-# Is port 8099 taken, and if so by our own unit? Sets UPGRADE_RUNNING.
+# Is port 8099 taken, and if so by our own unit?
 check_port() {
-    UPGRADE_RUNNING=no
     if ! py port-busy "$PORT"; then
         ok "port $PORT is free"
         return
@@ -514,7 +526,6 @@ check_port() {
     main=$(sctl show waterpump.service -p MainPID --value 2>/dev/null || echo 0)
     rtpid=$(py json-get "$RUNTIME" pid 2>/dev/null || true)
     if [ -n "$main" ] && [ "$main" != 0 ] && [ "$main" = "$rtpid" ]; then
-        UPGRADE_RUNNING=yes
         ok "port $PORT is this $MODE service's own waterpump (PID $main): upgrading it"
         return
     fi
@@ -752,14 +763,22 @@ wait_ready() {
 install_service() {
     step "Installing the $MODE service"
     write_dropin
-    [ "$UPGRADE_RUNNING" = yes ] && sctl stop waterpump.service
+    # Whenever it runs, not only when the port check saw it: a service bound
+    # to one LAN address or another port is invisible to that, and left up it
+    # keeps running the old code under a pid wait_ready would accept.
+    # check_existing_unit has already said the unit is ours.
+    if sctl is-active --quiet waterpump.service; then
+        sctl stop waterpump.service
+    fi
     switch_current
     ok "$PREFIX/current -> $VERSION"
     local log=$WORK/install-service.log args=()
     [ "$MODE" = system ] && args=(--system)
     # Through the symlink, so the unit names .../current and an upgrade is
     # only a new link -- install-service.sh keeps the path it was called by.
-    if ! (cd "$PREFIX/current" && ./systemd/install-service.sh ${args[@]+"${args[@]}"}) >"$log" 2>&1 </dev/null; then
+    # WATERPUMP_FLAVOR always, pinned or not: it is what picks the unit's
+    # Group= (and the helper's sudoers group) on a host with both sockets.
+    if ! (cd "$PREFIX/current" && WATERPUMP_FLAVOR=$FLAVOR ./systemd/install-service.sh ${args[@]+"${args[@]}"}) >"$log" 2>&1 </dev/null; then
         cat "$log" >&2
         rollback
         die "systemd/install-service.sh failed (output above)"
@@ -767,6 +786,11 @@ install_service() {
     grep -q "^ExecStart=.*$PREFIX/current/waterpump" "$UNIT_FILE" \
         || die "the unit at $UNIT_FILE does not run $PREFIX/current/waterpump" \
                "$(grep '^ExecStart=' "$UNIT_FILE")"
+    if [ "$MODE" = system ] && ! grep -qx "Group=$ADMIN_GROUP" "$UNIT_FILE"; then
+        rollback
+        die "the unit at $UNIT_FILE does not run as group $ADMIN_GROUP, so it cannot use $SOCKET" \
+            "$(grep '^Group=' "$UNIT_FILE" || echo 'no Group= line')"
+    fi
     # install-service.sh succeeds without starting when the port is taken, and
     # does not restart one already running, so make sure ours is the one up.
     sctl daemon-reload
@@ -803,7 +827,10 @@ configure_node() {
     [ "$CONFIGURED" = true ] && return 0
     step "Turning on HTTPS and the admin login"
     local out
-    out=$(WP_PASSWORD=$PASSWORD py configure "http://127.0.0.1:$PORT" "$ADMIN" "$LISTEN_HOST") \
+    # Where serve says it is, not http://127.0.0.1:8099: a node with a saved
+    # certificate but no login is "not configured" and already on HTTPS, and
+    # a saved port moves it.
+    out=$(WP_PASSWORD=$PASSWORD py configure "$(serve_url)" "$ADMIN" "$LISTEN_HOST") \
         || die "configuring the node failed: $out" \
                "the service is installed and running in unconfigured mode (loopback, no login);" \
                "finish in the UI's Configure node, or: $(configure_hint)"
