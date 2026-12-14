@@ -123,6 +123,21 @@ jobs:
           done
           exit "$status"
 
+  installer:
+    name: Installer (bash, shellcheck)
+    needs: commit-style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Parse and lint install/waterpump.sh
+        # Piped straight into bash on people's hosts, so a parse error or an
+        # unquoted expansion ships to everyone at once. shellcheck is on
+        # ubuntu-latest already.
+        run: |
+          bash -n install/waterpump.sh
+          shellcheck install/waterpump.sh
+
   web:
     name: Web (lint, typecheck, build)
     needs: commit-style
@@ -173,7 +188,7 @@ jobs:
     # same-repo but no more reviewed than a fork's -- bumping an action
     # would run its new code there before anyone had read it -- and a
     # manual run still covers one.
-    needs: [python, compat, modules, web]
+    needs: [python, compat, modules, installer, web]
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event.pull_request.user.login != 'dependabot[bot]'
     uses: ./.github/workflows/cluster.yml
     secrets: inherit

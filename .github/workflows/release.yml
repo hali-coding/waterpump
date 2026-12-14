@@ -93,6 +93,46 @@ jobs:
             dist/waterpump-*.tar.gz dist/waterpump-*.zip dist/SHA256SUMS \
             --clobber
 
+      - name: Stamp and attach the installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          # The script installs the release it was published with, so this
+          # copy pins one release: `.../download/$TAG/waterpump.sh`. The asset
+          # name has no version so releases/latest/download/waterpump.sh works
+          # too; the short URL is the next step.
+          sed "s/@VERSION@/$VERSION/" install/waterpump.sh > dist/waterpump.sh
+          grep -q "^STAMPED_VERSION=\"$VERSION\"$" dist/waterpump.sh
+          bash -n dist/waterpump.sh
+          (cd dist && sha256sum waterpump-*.tar.gz waterpump-*.zip waterpump.sh > SHA256SUMS)
+          gh release upload "$TAG" dist/waterpump.sh dist/SHA256SUMS --clobber
+
+      - name: Publish the installer to deploy.halicode.com
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          # deploy.halicode.com is an R2 bucket of deploy scripts shared with
+          # other projects; only waterpump.sh is ours. It goes up after the
+          # release asset so the short URL never names a release that is not
+          # fully attached. A release without the credentials fails here
+          # rather than leaving the short URL on the previous version.
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID R2_BUCKET; do
+            eval "[ -n \"\$$v\" ]" || { echo "::error::$v is not set"; exit 1; }
+          done
+          # wrangler, not the S3 API, so one ordinary API token does it.
+          # Pinned: an unpinned npx would run whatever was published last.
+          # --remote, or wrangler writes to a local emulation and succeeds.
+          # text/plain so a browser shows the script instead of downloading
+          # it; no-cache so a new release is what the next curl gets.
+          npx --yes wrangler@4.173.1 r2 object put "$R2_BUCKET/waterpump.sh" \
+            --remote --file dist/waterpump.sh \
+            --content-type "text/plain; charset=utf-8" \
+            --cache-control no-cache
+
       - name: Note how to use the archive in the release body
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -108,6 +148,14 @@ jobs:
           ---
 
           ### Install
+
+          As a systemd service with HTTPS and an admin login (see docs/install.md):
+
+          \`\`\`bash
+          curl -fsSL https://deploy.halicode.com/waterpump.sh | bash
+          \`\`\`
+
+          Or unpack and run it by hand:
 
           \`\`\`bash
           curl -LO https://github.com/${{ github.repository }}/releases/download/$TAG/waterpump-$VERSION.tar.gz

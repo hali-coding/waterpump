@@ -72,6 +72,16 @@ rest; see [Experimental features](docs/experimental.md).
 
 ## Getting started
 
+**The quick way** installs the latest release as a systemd service with HTTPS
+and an admin login. It checks the host first and stops with the fix if
+anything is missing. See [Installing with one command](docs/install.md).
+
+```bash
+curl -fsSL https://deploy.halicode.com/waterpump.sh | bash
+```
+
+**By hand:**
+
 **1. Check the prerequisites.** You need **LXD or Incus** with its daemon
 running (`snap install lxd`, or `apt install incus` on Debian 13+), and
 **Python 3.10+**. Your user must be in the daemon's admin group, `lxd` or
@@ -186,6 +196,7 @@ waterpump cluster containers --json | jq -r '.instances[] | select(.template=="w
 | [Containers on your LAN](docs/lan.md) | addresses from your router: a bridge, macvlan, or the host's NIC |
 | [Web UI tour](docs/web-ui.md) | Home, health, bulk actions, Storage, Network, Access and Settings |
 | [Security](docs/security.md) | logins (local, PAM, proxy), roles, API tokens, TLS, the host helper, kept secrets |
+| [Installing with one command](docs/install.md) | the one-line installer: what it checks, where it installs, upgrades |
 | [Running as a service](docs/service.md) | systemd units, user vs system install |
 | [Logging](docs/logging.md) | who did what, the live tail, local and remote syslog |
 | [REST API](docs/api.md) | every endpoint, with request and response shapes |
