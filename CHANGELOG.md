@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/hali-coding/waterpump/compare/v0.12.0...v0.13.0) (2026-12-14)
+
+
+### Features
+
+* add a one-line installer ([6573d8f](https://github.com/hali-coding/waterpump/commit/6573d8f79d16c1a45eb800f71bd88fb3fa5798f3))
+* add a one-line installer ([d83a443](https://github.com/hali-coding/waterpump/commit/d83a443c3311b8a66ef12ce6088102c04733840a))
+
+
+### Bug fixes
+
+* address review findings in the one-line installer ([675a368](https://github.com/hali-coding/waterpump/commit/675a3683f28d86d173b995b45a9941ba481dacc4))
+
 ## [0.12.0](https://github.com/hali-coding/waterpump/compare/v0.11.1...v0.12.0) (2026-11-27)
 
 
@@ -154,4 +167,3 @@
 
 * update ([6e51a0d](https://github.com/hali-coding/waterpump/commit/6e51a0df68932d0c496fda9a99eca0e581c0a8a3))
 * update ([d2a6fbe](https://github.com/hali-coding/waterpump/commit/d2a6fbe906bdd09934512aeab9b5fd0ba82d9aaf))
-
