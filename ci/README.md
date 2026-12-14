@@ -73,6 +73,7 @@ issues a new token into `ci/.env`; then re-run the `gh secret set` loop above.
 
 ```sh
 ci/dev-cluster.sh up            # 4 nodes from this checkout (uncommitted changes included)
+ci/dev-cluster.sh up --bare     # 4 fresh nodes, daemon only: no waterpump, no cluster
 ci/dev-cluster.sh ssh 2         # shell on node 2 (Debian), in ~/waterpump
 ci/dev-cluster.sh ssh 2 ./waterpump status   # or run one command there
 ci/dev-cluster.sh login         # each node's UI (https://172.31.0.31:8099 ...) and the login

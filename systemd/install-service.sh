@@ -42,6 +42,13 @@ fi
 # --- which daemon is on this host? (waterpump's own lxd.py SOCKET_CANDIDATES) --
 
 detect_group() {
+    # A named flavor wins, as it does in lxd.py: on a host with both sockets
+    # (Ubuntu's lxd-installer leaves an LXD one beside Incus) looking LXD up
+    # first would give an Incus service Group=lxd and no socket access.
+    case ${WATERPUMP_FLAVOR:-} in
+        lxd) echo lxd; return ;;
+        incus) echo incus-admin; return ;;
+    esac
     for path in /var/snap/lxd/common/lxd/unix.socket /var/lib/lxd/unix.socket; do
         [ -S "$path" ] && { echo lxd; return; }
     done

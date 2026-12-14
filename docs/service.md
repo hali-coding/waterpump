@@ -2,6 +2,10 @@
 
 [← back to README](../README.md)
 
+The [one-line installer](install.md) does all of this, HTTPS and an admin
+included, from a release. This page is the manual way, from a checkout or an
+unpacked archive.
+
 ```bash
 ./systemd/install-service.sh              # user service, runs as you (recommended)
 sudo ./systemd/install-service.sh --system   # system service, runs as a dedicated account
