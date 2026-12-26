@@ -26,31 +26,15 @@ concurrency:
 
 jobs:
   release-please:
-    name: Release PR / tag
-    runs-on: ubuntu-latest
+    name: Release
+    # RELEASE_PLEASE_TOKEN makes the release PR come from a real account, so CI
+    # runs on it. See docs/development.md.
+    uses: hali-coding/github-workflows/.github/workflows/release-please.yml@a91a9a8c48b8dd5755b175a6229a96f6183c0866 # v1.2.0
     permissions:
       contents: write        # tag and create the release
       pull-requests: write   # open and update the release PR
-    outputs:
-      released: ${{ steps.release.outputs.release_created }}
-      tag: ${{ steps.release.outputs.tag_name }}
-      version: ${{ steps.release.outputs.version }}
-    steps:
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5
-        id: release
-        with:
-          # GITHUB_TOKEN would work, except that GitHub refuses to let one
-          # workflow run trigger another: a release PR opened by
-          # github-actions[bot] makes the PR workflow fail at startup with
-          # "Actor is not allowed to trigger Actions workflows", so the one PR
-          # whose contents nobody hand-wrote is the one that never gets
-          # checked. A PAT makes the PR come from a real account instead, and
-          # CI runs on it like any other. Falls back to GITHUB_TOKEN so a fork
-          # -- or this repo before the secret is set -- still releases, just
-          # without CI on the release PR. See docs/development.md.
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+    secrets:
+      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
 
   artifacts:
     name: Build and attach artifacts
