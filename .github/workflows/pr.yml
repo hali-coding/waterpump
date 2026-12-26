@@ -139,42 +139,12 @@ jobs:
           shellcheck install/waterpump.sh
 
   web:
-    name: Web (lint, typecheck, build)
+    name: Web
     needs: commit-style
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - run: npm ci
-        working-directory: web
-
-      - name: Lint (oxlint)
-        run: npm run lint
-        working-directory: web
-
-      - name: Typecheck and build (./build.sh)
-        # Via build.sh rather than npm directly, so the script a clone is told
-        # to run is the one CI proves still works. npm ci above already
-        # populated node_modules, so it goes straight to the build.
-        run: ./build.sh
-
-      - name: Release archive assembles
-        # web/dist is no longer committed, so the release archive is the only
-        # thing that ships a runnable tree -- and the release workflow only
-        # ever runs after a merge, too late to find out it is broken. Build
-        # the same archive here, from the dist just built above.
-        run: |
-          .github/scripts/bundle.sh 0.0.0-pr "$RUNNER_TEMP/bundle"
-          tar xzf "$RUNNER_TEMP/bundle/waterpump-0.0.0-pr.tar.gz" -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/waterpump-0.0.0-pr"
-          test -f web/dist/index.html
-          ./waterpump --help > /dev/null
+    # Lint, typecheck, build and the release archive: see check-web in mise.toml.
+    uses: hali-coding/github-workflows/.github/workflows/vite.yml@7c8722bd01932ffa5b06682d0f161795eaa1e052 # v1.1.0
+    with:
+      task: check-web
 
   cluster:
     name: Cluster

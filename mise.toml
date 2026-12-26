@@ -1,0 +1,28 @@
+[tools]
+node = "24" # also in release.yml and cluster.yml
+
+[tasks.check-web]
+description = "Lint, typecheck and build the web UI, and check the release archive, like the PR workflow"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+npm --prefix web ci
+npm --prefix web run lint
+
+# Via build.sh rather than npm directly, so the script a clone is told to run
+# is the one CI proves still works. It typechecks too.
+./build.sh
+
+# web/dist is not committed, so the release archive is the only thing that
+# ships a runnable tree -- and the release workflow only ever runs after a
+# merge, too late to find out it is broken. Build the same archive here.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+.github/scripts/bundle.sh 0.0.0-pr "$tmp/bundle"
+tar xzf "$tmp/bundle/waterpump-0.0.0-pr.tar.gz" -C "$tmp"
+cd "$tmp/waterpump-0.0.0-pr"
+test -f web/dist/index.html
+./waterpump --help > /dev/null
+echo "The release archive works"
+"""
