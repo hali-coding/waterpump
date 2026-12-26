@@ -28,7 +28,7 @@ updates:
       prefix: deps
       prefix-development: build
     ignore:
-      # Follows the Node that CI builds on (node-version in pr.yml), not
+      # Follows the Node that CI builds on (node in mise.toml), not
       # whatever Node is newest. Move it by hand along with that.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
