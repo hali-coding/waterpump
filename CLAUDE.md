@@ -61,6 +61,11 @@ below); `ci/dev-cluster.sh test` runs the latter against a dev cluster.
 - **Commit subjects are conventional commits** (`feat:`, `fix:`, `feat!:` ...): release-please
   derives the next semantic version from them, so the subject line is a release decision.
   The PR workflow rejects a PR title that does not parse. See docs/development.md.
+- **Branches are named `<type>/<short-topic>`**, with the type the PR title will have
+  (`feat/one-line-installer`, `fix/web-root-symlink`, `ci/script-help`). Never push a
+  branch starting with `claude/`, or named after a tool or session: when a session
+  starts on such a branch, or its defaults ask for one, create a properly named branch
+  before the first push. See docs/development.md.
 
 ## Architecture
 
