@@ -1415,6 +1415,25 @@ class WaterpumpHandler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def _static_file(self, path):
+        """The file under the web root ``path`` names, else index.html (the SPA
+        fallback), else None.
+
+        Judged on the resolved path, so neither ``..`` nor a symlink leaves the
+        root, and nothing touches a candidate outside the check: that nesting
+        is also what lets code scanning see the check covers every use.
+        """
+        root = os.path.realpath(self.web_root)
+        for name in (path.lstrip("/"), "index.html"):
+            try:
+                target = os.path.realpath(os.path.join(root, name))
+            except ValueError:                            # a NUL byte in the path
+                continue
+            if target.startswith(root + os.sep):
+                if os.path.isfile(target):
+                    return target
+        return None
+
     def _serve_static(self, path):
         if not self.web_root or not os.path.isdir(self.web_root):
             self._send_json({
@@ -1424,21 +1443,8 @@ class WaterpumpHandler(BaseHTTPRequestHandler):
             }, 503)
             return
 
-        root = os.path.realpath(self.web_root)
-        index = os.path.join(root, "index.html")
-        try:
-            target = os.path.realpath(os.path.join(root, path.lstrip("/")))
-        except ValueError:                                # a NUL byte in the path
-            target = index
-        # Reject anything that escapes the dist directory, a symlink in it
-        # included. One plain prefix test on the resolved path: code scanning
-        # recognises this form and not a compound one. The root itself fails
-        # it too, which is right -- "/" is the index.
-        if not target.startswith(root + os.sep):
-            target = index
-        if not os.path.isfile(target):
-            target = index  # SPA fallback
-        if not os.path.isfile(target):
+        target = self._static_file(path)
+        if target is None:
             self._send_json({"error": "index.html missing from build output"}, 404)
             return
 
