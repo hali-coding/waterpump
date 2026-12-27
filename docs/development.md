@@ -174,6 +174,22 @@ The repository is public, and the job runs the PR's code with that token. So:
   PR's workflows run from the PR's copy of the files, so a fork could simply
   delete the condition.
 
+## Branches and commits
+
+Commit subjects and PR titles are
+[conventional commits](https://www.conventionalcommits.org/):
+`type(optional-scope): subject`, in the imperative. The types the PR workflow
+accepts are `feat`, `fix`, `perf`, `refactor`, `docs`, `deps`, `build`, `ci`,
+`chore`, `style`, `test` and `revert`; a `!` before the colon marks a breaking
+change. What each does to the version number is under [Releases](#releases).
+
+Name a branch `<type>/<short-topic>`, with the type its PR title will have and
+the topic in lowercase words joined by hyphens: `feat/one-line-installer`,
+`fix/web-root-symlink`, `ci/script-help`. The name says what the change is, not
+who or what made it, so a coding agent's default prefix such as `claude/` is
+not used. Branches opened by Dependabot and release-please keep the names those
+tools give them.
+
 ## Releases
 
 Releases are cut by [release-please](https://github.com/googleapis/release-please)
