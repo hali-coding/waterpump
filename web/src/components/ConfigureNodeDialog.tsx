@@ -5,7 +5,7 @@ import { useAuthInfo } from '../hooks/useAuth'
 import { CopyButton } from './CopyButton'
 import { Modal } from './Modal'
 
-// auth.MIN_PASSWORD; the server refuses shorter ones anyway.
+// auth.MIN_LOGIN_LENGTH; the server refuses shorter ones anyway.
 const MIN_PASSWORD = 8
 // How long the server waits before closing its socket, plus room to come back
 // up -- before which the new address would only fail to connect.

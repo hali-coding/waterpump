@@ -171,9 +171,9 @@ def check(request, auth_service, from_api=True):
         if not username:
             raise SetupError("Give the admin a user name.")
         username = auth_mod.check_user_name(username)
-        if not isinstance(password, str) or len(password) < auth_mod.MIN_PASSWORD:
+        if not isinstance(password, str) or len(password) < auth_mod.MIN_LOGIN_LENGTH:
             raise SetupError("The admin password must be at least %d characters."
-                             % auth_mod.MIN_PASSWORD)
+                             % auth_mod.MIN_LOGIN_LENGTH)
         plan["admin"] = {"name": username, "password": password}
     elif not _admins(auth_service):
         # Switching logins on with nobody able to log in would lock everyone

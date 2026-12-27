@@ -49,7 +49,7 @@ PASSWORD_METHODS = ("local", "pam")
 SESSION_COOKIE = "waterpump_session"
 TOKEN_PREFIX = "wpmp"
 
-MIN_PASSWORD = 8
+MIN_LOGIN_LENGTH = 8  # characters in a local user's password
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.@-]{0,63}$")
 _TOKEN_NAME_LIMIT = 64
 
@@ -460,8 +460,8 @@ class AuthService:
             raise AuthError("Role must be one of: %s." % ", ".join(ROLES), 400)
         if password is not None and not isinstance(password, str):
             raise AuthError("Password must be a string.", 400)
-        if password is not None and len(password) < MIN_PASSWORD:
-            raise AuthError("Passwords must be at least %d characters." % MIN_PASSWORD, 400)
+        if password is not None and len(password) < MIN_LOGIN_LENGTH:
+            raise AuthError("Passwords must be at least %d characters." % MIN_LOGIN_LENGTH, 400)
         encoded = hash_password(password) if password is not None else None
         now = int(time.time())
 
