@@ -780,11 +780,15 @@ than federation already means (any member is an admin of every other).
 
 What keeps it contained is the account and the service unit, not waterpump: under
 the shipped systemd units the filesystem is read-only outside the data
-directory (`ProtectSystem=strict`, `ProtectHome=read-only`). The script is a
-file in a fresh directory, never an argument, and its output is kept masked of
-the stack's secrets and of every value entered at launch. Each run is logged
-with its stack, step, exit code and duration, never its text. A timeout or a
-cancel stops the script's whole process group.
+directory (`ProtectSystem=strict`, `ProtectHome=read-only`). The script is held
+in memory while it runs, never written to disk or passed as an argument, and
+its output is kept masked of the stack's secrets and of every value entered at
+launch. Each run is logged with its stack, step, exit code and duration, never
+its text. A timeout or a cancel stops the script's whole process group.
+
+A script starts in a fresh, empty directory that is removed afterwards. It is
+not a file there, so use the working directory rather than `dirname "$0"`:
+`$0` is a `/proc/self/fd/` path.
 
 ### Secrets
 

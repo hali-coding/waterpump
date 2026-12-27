@@ -131,7 +131,7 @@ class Prompter:
         answer = self.ask("Choices, separated by commas", default=shown, validate=pick)
         return answer
 
-    def new_password(self, name, minimum=auth.MIN_PASSWORD):
+    def new_password(self, name, minimum=auth.MIN_LOGIN_LENGTH):
         while True:
             try:
                 password = self._secret("Password for %s: " % name)

@@ -236,7 +236,7 @@ class StackService:
         if (moved or orphans) and propagate:
             self.cluster._propagate(store.STACK_SECRETS_KIND, saved["name"])
         result["warnings"] = warnings + self._unknown_references(cleaned)
-        return _with_secret_status(result)
+        return _with_held_flags(result)
 
     def _unknown_references(self, stages):
         """Groups and nodes the stack names that do not exist here: said, not refused.
@@ -316,7 +316,7 @@ class StackService:
         return found
 
     def secret_status(self, stack):
-        return _with_secret_status(self.get_stack(stack))["secrets"]
+        return _with_held_flags(self.get_stack(stack))["secrets"]
 
     def set_secret(self, stack, secret, value):
         self._declared(stack, secret)
@@ -1535,20 +1535,23 @@ class StackService:
         timeout = step["timeout_seconds"]
         self._update(record, detail="Running on %s (up to %ds)"
                      % (self.cluster.local_name(), timeout))
-        # The script is a file, not `sh -c`: rendered, it may hold a secret,
-        # and an argument is readable by every user through /proc.
+        # A fresh directory to run in: the script itself is never put there.
         workdir = tempfile.mkdtemp(prefix=".stack-script-", dir=store.data_dir())
         started = time.monotonic()
         try:
-            path = os.path.join(workdir, "script.sh")
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(script)
-            process = subprocess.Popen(
-                ["/bin/sh", path], cwd=workdir, env=env, stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                # Its own session, so a timeout or a cancel can stop everything
-                # it started, not just the shell.
-                start_new_session=True)
+            script_fd = _memory_file(script)
+            try:
+                process = subprocess.Popen(
+                    # Opening the path, unlike reading the descriptor, starts
+                    # at offset 0 whatever ours is at.
+                    ["/bin/sh", "/proc/self/fd/%d" % script_fd], pass_fds=(script_fd,),
+                    cwd=workdir, env=env, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    # Its own session, so a timeout or a cancel can stop
+                    # everything it started, not just the shell.
+                    start_new_session=True)
+            finally:
+                os.close(script_fd)
             collected = []
             reader = threading.Thread(target=lambda: collected.append(process.stdout.read()),
                                       daemon=True, name="waterpump-stack-script-%s" % step["id"])
@@ -2361,19 +2364,19 @@ def _check_secret_declarations(raw):
 def _listed(stack):
     """A stack as listed: what its launch and each swarm must be given, and
     which of its secrets hold a value here."""
-    return _with_secret_status(dict(
+    return _with_held_flags(dict(
         stack, inputs=stack_inputs(stack),
         swarms=[dict(w, inputs=swarm_inputs(w)) for w in stack["swarms"]]))
 
 
-def _with_secret_status(stack):
+def _with_held_flags(stack):
     """A stack whose secret declarations say whether this node holds a value."""
     held = store.stack_secret_status(stack["name"])
-    secrets = {name: dict(declared, set=name in held,
+    flagged = {name: dict(declared, set=name in held,
                           generated=held.get(name, {}).get("generated", False),
                           updated_at=held.get(name, {}).get("updated_at") or None)
                for name, declared in (stack.get("secrets") or {}).items()}
-    return dict(stack, secrets=secrets)
+    return dict(stack, secrets=flagged)
 
 
 def stack_inputs(stack):
@@ -2530,6 +2533,25 @@ def _secrets_by_name(template_name, step_params, given):
     return {name: given.secrets[name] for name in wanted
             if name in given.secrets and name not in step_params
             and not given.params.get(name)}
+
+
+def _memory_file(text):
+    """A descriptor on an unnamed in-memory file holding ``text``; the caller closes it.
+
+    For a rendered script, which may hold a secret: as an argument every user
+    could read it through /proc, and as a file on disk it would stay behind if
+    `serve` were killed before cleaning up. This goes with the last process
+    that has it open.
+    """
+    left = memoryview(text.encode("utf-8"))
+    fd = os.memfd_create("waterpump-stack-script")
+    try:
+        while left:
+            left = left[os.write(fd, left):]
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
 
 
 def _stop_group(process):

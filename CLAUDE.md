@@ -551,9 +551,10 @@ through the API at all, and a person naming a stack on an ordinary launch would
 be giving it instances to destroy later.
 
 A `script` step (`StackService._script()`) is the one place waterpump runs
-code on a host on purpose: `/bin/sh` on a file in a fresh directory under the
-data dir (never `sh -c`, since a rendered secret would show in `/proc`), as the
-service account, in its own session so a timeout or a cancel `killpg`s
+code on a host on purpose: `/bin/sh` on an in-memory file (`_memory_file()`;
+never `sh -c`, since a rendered secret would show in `/proc`, and never a file
+on disk, which would outlive a killed `serve`), in a fresh directory under the
+data dir, as the service account, in its own session so a timeout or a cancel `killpg`s
 everything it started. It takes a launch's references in its text and in
 `params`, which become environment variables, plus every launch input and
 `_exports()`; output is `redact()`ed of the run's secrets and inputs before it

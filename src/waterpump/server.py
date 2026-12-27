@@ -5,7 +5,6 @@ from __future__ import annotations
 import errno
 import json
 import logging
-import mimetypes
 import os
 import re
 import signal
@@ -42,6 +41,39 @@ RESTART_DELAY = 0.5
 # leaves the browser's Origin alone, so --dev has to accept that origin too.
 DEV_ORIGINS = ("localhost:5173", "127.0.0.1:5173")
 LOOPBACK_NAMES = ("localhost", "127.0.0.1", "::1")
+# What a Vite build or web/public can hold. A table rather than mimetypes, which
+# also reads the host's /etc/mime.types: one release would then serve the same
+# file under different types on different hosts. Anything else, source maps
+# included, is application/octet-stream.
+CONTENT_TYPES = {
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".js": "text/javascript",
+    ".mjs": "text/javascript",
+    ".css": "text/css",
+    ".json": "application/json",
+    ".webmanifest": "application/manifest+json",
+    ".wasm": "application/wasm",
+    ".txt": "text/plain",
+    ".xml": "text/xml",
+    ".pdf": "application/pdf",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".ico": "image/vnd.microsoft.icon",
+    ".webp": "image/webp",
+    ".avif": "image/avif",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".ttf": "font/ttf",
+    ".otf": "font/otf",
+    ".eot": "application/vnd.ms-fontobject",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mp3": "audio/mpeg",
+}
 _TOKEN_IN_LOG = re.compile(r"(token=)[^&\s\"]*")
 
 def _find_web_dist():
@@ -1392,23 +1424,30 @@ class WaterpumpHandler(BaseHTTPRequestHandler):
             }, 503)
             return
 
-        relative = path.lstrip("/") or "index.html"
-        target = os.path.normpath(os.path.join(self.web_root, relative))
-        # Reject anything that escapes the dist directory.
-        if not target.startswith(os.path.realpath(self.web_root) + os.sep) and \
-                target != os.path.realpath(self.web_root):
-            target = os.path.join(self.web_root, "index.html")
+        root = os.path.realpath(self.web_root)
+        index = os.path.join(root, "index.html")
+        try:
+            target = os.path.realpath(os.path.join(root, path.lstrip("/")))
+        except ValueError:                                # a NUL byte in the path
+            target = index
+        # Reject anything that escapes the dist directory, a symlink in it
+        # included. One plain prefix test on the resolved path: code scanning
+        # recognises this form and not a compound one. The root itself fails
+        # it too, which is right -- "/" is the index.
+        if not target.startswith(root + os.sep):
+            target = index
         if not os.path.isfile(target):
-            target = os.path.join(self.web_root, "index.html")  # SPA fallback
+            target = index  # SPA fallback
         if not os.path.isfile(target):
             self._send_json({"error": "index.html missing from build output"}, 404)
             return
 
-        content_type, _ = mimetypes.guess_type(target)
+        extension = os.path.splitext(target)[1].lower()
+        content_type = CONTENT_TYPES.get(extension, "application/octet-stream")
         with open(target, "rb") as handle:
             body = handle.read()
         self.send_response(200)
-        self.send_header("Content-Type", content_type or "application/octet-stream")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         # Vite fingerprints assets, so they are safe to cache hard; the HTML is not.
         if "/assets/" in path:
