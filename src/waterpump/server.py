@@ -1392,14 +1392,17 @@ class WaterpumpHandler(BaseHTTPRequestHandler):
             }, 503)
             return
 
-        relative = path.lstrip("/") or "index.html"
-        target = os.path.normpath(os.path.join(self.web_root, relative))
-        # Reject anything that escapes the dist directory.
-        if not target.startswith(os.path.realpath(self.web_root) + os.sep) and \
-                target != os.path.realpath(self.web_root):
-            target = os.path.join(self.web_root, "index.html")
+        root = os.path.realpath(self.web_root)
+        index = os.path.join(root, "index.html")
+        target = os.path.normpath(os.path.join(root, path.lstrip("/")))
+        # Reject anything that escapes the dist directory. One plain prefix
+        # test on the normalised path, before anything touches the filesystem:
+        # code scanning recognises this form and not a compound one. The root
+        # itself fails it too, which is right -- "/" is the index.
+        if not target.startswith(root + os.sep):
+            target = index
         if not os.path.isfile(target):
-            target = os.path.join(self.web_root, "index.html")  # SPA fallback
+            target = index  # SPA fallback
         if not os.path.isfile(target):
             self._send_json({"error": "index.html missing from build output"}, 404)
             return
