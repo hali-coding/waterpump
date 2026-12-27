@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.13.1](https://github.com/hali-coding/waterpump/compare/v0.13.0...v0.13.1) (2026-12-27)
+
+
+### Bug fixes
+
+* do not follow a symlink out of the web root ([a4905e2](https://github.com/hali-coding/waterpump/commit/a4905e262e06990cc2881fade758f737c6c6b227))
+* hold the index.html fallback to the web root as well ([075cfd1](https://github.com/hali-coding/waterpump/commit/075cfd1ab279a38388652236deeca9d3146ec025))
+* keep stack scripts off the disk and close code scanning alerts ([6ab8dbd](https://github.com/hali-coding/waterpump/commit/6ab8dbd196f9043147d7f358e08ad893c27a7149))
+* keep static files inside the web root ([1cdba8b](https://github.com/hali-coding/waterpump/commit/1cdba8b0410c93e055080fc8ac1b8f00cb699cc5))
+* serve static files with the same types on every host ([5f95c57](https://github.com/hali-coding/waterpump/commit/5f95c579e04aaca015df21e171205503d4bd4563))
+* **stacks:** keep a script step's text off the disk ([314291e](https://github.com/hali-coding/waterpump/commit/314291e193a54f7f950831120af07d991cdf771a))
+
+
+### Refactoring
+
+* make the static path guard one plain prefix test ([a5beb53](https://github.com/hali-coding/waterpump/commit/a5beb539e26c4f2f09a9ec6b9a9631ac70db252e))
+* resolve a static file inside the check that guards it ([9af5b2b](https://github.com/hali-coding/waterpump/commit/9af5b2b7fcd88fbba9edc4c07b5d1de686495d88))
+
+
+### Documentation
+
+* say how branches and commits are named ([d01670d](https://github.com/hali-coding/waterpump/commit/d01670dd43f068ad929bf92248a60be8f6c6fe77))
+* say how branches and commits are named ([bce3b0d](https://github.com/hali-coding/waterpump/commit/bce3b0d13df999bebd30ce3664c8d06865e7e6c5))
+
 ## [0.13.0](https://github.com/hali-coding/waterpump/compare/v0.12.0...v0.13.0) (2026-12-14)
 
 
