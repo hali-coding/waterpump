@@ -1426,11 +1426,14 @@ class WaterpumpHandler(BaseHTTPRequestHandler):
 
         root = os.path.realpath(self.web_root)
         index = os.path.join(root, "index.html")
-        target = os.path.normpath(os.path.join(root, path.lstrip("/")))
-        # Reject anything that escapes the dist directory. One plain prefix
-        # test on the normalised path, before anything touches the filesystem:
-        # code scanning recognises this form and not a compound one. The root
-        # itself fails it too, which is right -- "/" is the index.
+        try:
+            target = os.path.realpath(os.path.join(root, path.lstrip("/")))
+        except ValueError:                                # a NUL byte in the path
+            target = index
+        # Reject anything that escapes the dist directory, a symlink in it
+        # included. One plain prefix test on the resolved path: code scanning
+        # recognises this form and not a compound one. The root itself fails
+        # it too, which is right -- "/" is the index.
         if not target.startswith(root + os.sep):
             target = index
         if not os.path.isfile(target):
