@@ -1416,21 +1416,23 @@ class WaterpumpHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _static_file(self, path):
-        """The file under the web root ``path`` names, or index.html (SPA fallback).
+        """The file under the web root ``path`` names, else index.html (the SPA
+        fallback), else None.
 
         Judged on the resolved path, so neither ``..`` nor a symlink leaves the
         root, and nothing touches a candidate outside the check: that nesting
         is also what lets code scanning see the check covers every use.
         """
         root = os.path.realpath(self.web_root)
-        try:
-            target = os.path.realpath(os.path.join(root, path.lstrip("/")))
-        except ValueError:                                # a NUL byte in the path
-            target = ""
-        if target.startswith(root + os.sep):
-            if os.path.isfile(target):
-                return target
-        return os.path.join(root, "index.html")
+        for name in (path.lstrip("/"), "index.html"):
+            try:
+                target = os.path.realpath(os.path.join(root, name))
+            except ValueError:                            # a NUL byte in the path
+                continue
+            if target.startswith(root + os.sep):
+                if os.path.isfile(target):
+                    return target
+        return None
 
     def _serve_static(self, path):
         if not self.web_root or not os.path.isdir(self.web_root):
@@ -1442,7 +1444,7 @@ class WaterpumpHandler(BaseHTTPRequestHandler):
             return
 
         target = self._static_file(path)
-        if not os.path.isfile(target):
+        if target is None:
             self._send_json({"error": "index.html missing from build output"}, 404)
             return
 
