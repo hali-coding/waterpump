@@ -1,0 +1,18 @@
+name: Required
+
+# Every repo has this file, and its checks must pass before a pull request can
+# merge. github-config sets that.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited] # edited: the title can change
+
+permissions: {}
+
+concurrency:
+  group: required-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  required:
+    name: Required # "Required / PR title" is required by the rulesets
+    uses: hali-coding/github-workflows/.github/workflows/pr-title.yml@ddee7717ba847b2edd7103944f8f2490d31da18f # v1.5.0
